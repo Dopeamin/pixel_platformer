@@ -1,7 +1,7 @@
 import kaplay from "kaplay";
 import { loadAssets } from "./assets.js";
 import { LEVELS } from "./levels.js";
-import { sfx } from "./sfx.js";
+import { sfx, playMusic, toggleMute } from "./sfx.js";
 import * as D from "./dialogue.js";
 
 // ---------------------------------------------------------------
@@ -33,6 +33,15 @@ fitCanvas();
 window.addEventListener("resize", fitCanvas);
 
 loadAssets(k);
+
+// M toggles sound on every screen
+window.addEventListener("keydown", (e) => {
+  if (e.repeat || (e.key !== "m" && e.key !== "M")) return;
+  const m = toggleMute();
+  const note = k.add([k.fixed(), k.z(200), k.opacity(1), k.lifespan(1, { fade: 0.4 })]);
+  note.add([k.rect(64, 13), k.color(0, 0, 0), k.opacity(0.5), k.pos(W / 2 - 32, 16)]);
+  note.add([k.text(m ? "sound off" : "sound on", { font: "pixel", size: 8 }), k.pos(W / 2 - 22, 19), k.color(255, 255, 255)]);
+});
 
 // ---------------------------------------------------------------
 // Tuning
@@ -209,6 +218,7 @@ function dust(p, dir = 0) {
 // Title
 // ---------------------------------------------------------------
 k.scene("title", () => {
+  playMusic("main");
   k.setBackground(255, 214, 230);
   for (let i = 0; i < 6; i++) k.add([k.sprite("cloud"), k.pos(i * 60 + k.rand(0, 20), k.rand(10, 70)), k.move(k.LEFT, 4)]);
   centerText(txt(D.TITLE, { big: true }), W / 2, 34, [k.color(PINK)]);
@@ -219,7 +229,7 @@ k.scene("title", () => {
   k.add([k.rect(W, 48), k.pos(0, 132), k.color(150, 95, 80)]);
   k.add([k.rect(W, 2), k.pos(0, 132), k.color(120, 210, 120)]);
   const prompt = centerText(txt("press ENTER to start"), W / 2, 150, [k.color(WHITE), k.opacity(1)]);
-  centerText(txt("arrows move   space jump   down in the air: booty bump"), W / 2, 166, [k.color(255, 220, 230)]);
+  centerText(txt("arrows move   space jump   down in the air: booty bump   M: sound"), W / 2, 166, [k.color(255, 220, 230)]);
   k.loop(0.5, () => (prompt.opacity = prompt.opacity ? 0 : 1));
   k.onKeyPress(["enter", "space"], () => {
     resetState();
@@ -252,6 +262,7 @@ k.scene("card", ({ level }) => {
 // Gameplay
 // ---------------------------------------------------------------
 k.scene("game", ({ level }) => {
+  playMusic("main");
   state.level = level;
   const L = LEVELS[level];
   const lines = D.LEVEL_LINES[level] || {};
@@ -737,6 +748,7 @@ k.scene("game", ({ level }) => {
 // Ending card
 // ---------------------------------------------------------------
 k.scene("end", () => {
+  playMusic("soft");
   k.setBackground(255, 214, 230);
   k.loop(0.2, () => {
     k.add([k.sprite("heart"), k.pos(Math.floor(k.rand(0, W)), H + 8), k.anchor("center"), k.move(k.UP, k.rand(18, 40)), k.lifespan(6), k.opacity(0.7), k.z(-1)]);
@@ -763,6 +775,7 @@ const unlockTime = new Date(D.UNLOCK_AT).getTime();
 const isLocked = () => Date.now() < unlockTime;
 
 k.scene("locked", () => {
+  playMusic("soft");
   k.setBackground(52, 50, 104);
   for (let i = 0; i < 60; i++) {
     const s = k.add([k.rect(1, 1), k.pos(Math.floor(k.rand(0, W)), Math.floor(k.rand(0, 120))), k.color(255, 240, 200), k.opacity(1), { seed: k.rand(0, 6) }]);
@@ -776,6 +789,7 @@ k.scene("locked", () => {
   centerText(txt("something is waiting for you"), W / 2, 14, [k.color(255, 220, 230)]);
   const clock = centerText(txt("", { big: true }), W / 2, 32, [k.color(255, 170, 200)]);
   centerText(txt("opens at midnight"), W / 2, 50, [k.color(255, 220, 230)]);
+  centerText(txt("press any key for sound   (M to mute)"), W / 2, 166, [k.color(255, 220, 230)]);
   const talker = createTalker();
   let i = 0;
   const chat = async () => {
