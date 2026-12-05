@@ -231,10 +231,12 @@ k.scene("title", () => {
   const prompt = centerText(txt("press ENTER to start"), W / 2, 150, [k.color(WHITE), k.opacity(1)]);
   centerText(txt("arrows move   space jump   down in the air: booty bump   M: sound"), W / 2, 166, [k.color(255, 220, 230)]);
   k.loop(0.5, () => (prompt.opacity = prompt.opacity ? 0 : 1));
-  k.onKeyPress(["enter", "space"], () => {
+  const start = () => {
     resetState();
     k.go("card", { level: 0 });
-  });
+  };
+  k.onKeyPress(["enter", "space"], start);
+  k.onMousePress(start);
 });
 
 // ---------------------------------------------------------------
@@ -789,7 +791,7 @@ k.scene("locked", () => {
   centerText(txt("something is waiting for you"), W / 2, 14, [k.color(255, 220, 230)]);
   const clock = centerText(txt("", { big: true }), W / 2, 32, [k.color(255, 170, 200)]);
   centerText(txt("opens at midnight"), W / 2, 50, [k.color(255, 220, 230)]);
-  centerText(txt("press any key for sound   (M to mute)"), W / 2, 166, [k.color(255, 220, 230)]);
+  centerText(txt("M to mute"), W / 2, 166, [k.color(255, 220, 230)]);
   const talker = createTalker();
   let i = 0;
   const chat = async () => {
@@ -819,8 +821,70 @@ const startLevel = parseInt(params.get("level"), 10);
 // Secret bypass for testing before midnight: add ?1gt0v9a5 to the address (change it in PREVIEW_KEY).
 const PREVIEW_KEY = "1gt0v9a5";
 const skipLock = params.has(PREVIEW_KEY);
-if (isLocked() && !skipLock) k.go("locked");
-else if (startLevel >= 1 && startLevel <= LEVELS.length) {
-  resetState();
-  k.go("game", { level: startLevel - 1 });
-} else k.go("title");
+const firstScene = () => {
+  if (isLocked() && !skipLock) k.go("locked");
+  else if (startLevel >= 1 && startLevel <= LEVELS.length) {
+    resetState();
+    k.go("game", { level: startLevel - 1 });
+  } else k.go("title");
+};
+
+// ---------------------------------------------------------------
+// Opening: a wrapped present. Browsers only allow sound after a click or
+// key press, so unwrapping it is what turns the sound on.
+// ---------------------------------------------------------------
+k.scene("gift", () => {
+  k.setBackground(52, 50, 104);
+  for (let i = 0; i < 50; i++) {
+    const st = k.add([k.rect(1, 1), k.pos(Math.floor(k.rand(0, W)), Math.floor(k.rand(0, H))), k.color(255, 240, 200), k.opacity(1), { seed: k.rand(0, 6) }]);
+    st.onUpdate(() => (st.opacity = 0.4 + 0.6 * Math.abs(Math.sin(k.time() * 1.5 + st.seed))));
+  }
+  centerText(txt(`a gift for ${D.NAME}`), W / 2, 34, [k.color(255, 220, 230)]);
+  const hint = centerText(txt("click or press any key to open"), W / 2, 150, [k.color(255, 170, 200), k.opacity(1)]);
+  k.loop(0.6, () => (hint.opacity = hint.opacity ? 0 : 1));
+
+  // The present, drawn from pixel rectangles (48x36 box + 52x10 lid)
+  const gx = W / 2 - 24;
+  const gy = 78;
+  const box = k.add([k.pos(gx, gy), { shake: 0 }]);
+  const lid = k.add([k.pos(gx - 2, gy - 10)]);
+  const r = (parent, x, y, w, h, c) => parent.add([k.rect(w, h), k.pos(x, y), k.color(...c)]);
+  r(box, 0, 0, 48, 36, [40, 30, 60]);
+  r(box, 1, 1, 46, 34, [120, 90, 220]);
+  r(box, 20, 1, 8, 34, [255, 215, 90]);
+  r(box, 1, 2, 46, 2, [150, 120, 240]);
+  r(lid, 0, 0, 52, 10, [40, 30, 60]);
+  r(lid, 1, 1, 50, 8, [150, 120, 240]);
+  r(lid, 22, 1, 8, 8, [255, 215, 90]);
+  r(lid, 16, -6, 8, 6, [255, 215, 90]);
+  r(lid, 28, -6, 8, 6, [255, 215, 90]);
+  r(lid, 18, -4, 4, 3, [150, 120, 240]);
+  r(lid, 30, -4, 4, 3, [150, 120, 240]);
+
+  // Little wiggle every couple of seconds
+  k.onUpdate(() => {
+    const t = k.time() % 2.2;
+    const dx = t < 0.4 ? Math.round(Math.sin(t * 40)) : 0;
+    box.pos.x = gx + dx;
+    if (!opened) lid.pos.x = gx - 2 + dx;
+  });
+
+  let opened = false;
+  const open = async () => {
+    if (opened) return;
+    opened = true;
+    k.destroy(hint);
+    sfx.boop();
+    k.tween(lid.pos.y, lid.pos.y - 120, 0.6, (v) => (lid.pos.y = Math.round(v)), k.easings.easeOutQuad);
+    await wait(0.25);
+    sfx.fanfare();
+    heartBurst(k.vec2(W / 2, gy + 4), 28, [60, 150], 1.4);
+    k.loop(0.12, () => heartBurst(k.vec2(W / 2 + k.rand(-20, 20), gy + 4), 4, [40, 100], 1));
+    await wait(1.6);
+    firstScene();
+  };
+  k.onKeyPress(open);
+  k.onMousePress(open);
+});
+
+k.go("gift");
